@@ -152,13 +152,9 @@ class UseDirectProvider(BaseProvider, ABC):
         List[RecreationArea]
         """
         if state is not None and state.upper() != self.state_code.upper():
-            raise CamplyError(
-                f"{self.__class__.__name__} doesn't support states outside {self.state_code}"
-            )
+            raise CamplyError(f"{self.__class__.__name__} doesn't support states outside {self.state_code}")
         if query is None:
-            logger.error(
-                "You must provide a search string to search `UseDirect` Recreation Areas"
-            )
+            logger.error("You must provide a search string to search `UseDirect` Recreation Areas")
             sys.exit(1)
         logger.info(f'Searching for Recreation Areas: "{query}"')
         self.refresh_metadata()
@@ -194,17 +190,14 @@ class UseDirectProvider(BaseProvider, ABC):
         """
         self.active_search = True
         if state is not None and state.upper() != self.state_code:
-            raise CamplyError(
-                f"{self.__class__.__name__} doesn't support states outside {self.state_code}"
-            )
+            raise CamplyError(f"{self.__class__.__name__} doesn't support states outside {self.state_code}")
         if campground_id is None:
             campground_id = []
         if rec_area_id is None:
             rec_area_id = []
         if all([rec_area_id == [], search_string is None, campground_id == []]):
             logger.error(
-                "You must provide a search string, campground ID, or recreation area ID "
-                "to search on UseDirect"
+                "You must provide a search string, campground ID, or recreation area ID to search on UseDirect"
             )
             sys.exit(1)
         if search_string is not None:
@@ -260,8 +253,7 @@ class UseDirectProvider(BaseProvider, ABC):
             found_campgrounds = [
                 campground
                 for campground in self.usedirect_campgrounds.values()
-                if self._search_camply_model(query=search_string, model=campground)
-                is True
+                if self._search_camply_model(query=search_string, model=campground) is True
             ]
         return found_campgrounds
 
@@ -320,18 +312,14 @@ class UseDirectProvider(BaseProvider, ABC):
             "UnitCategoryId": unit_category_id,
             "StartDate": greatest_start.strftime(UseDirectConfig.DATE_FORMAT),
             "WebOnly": web_only,
-            "UnitTypesGroupIds": []
-            if unit_type_group_ids is None
-            else unit_type_group_ids,
+            "UnitTypesGroupIds": [] if unit_type_group_ids is None else unit_type_group_ids,
             "SleepingUnitId": sleeping_unit_id,
             "EndDate": end_date.strftime(UseDirectConfig.DATE_FORMAT),
             "UnitSort": unit_sort,
             "InSeasonOnly": in_season_only,
             "FacilityId": campground_id,
         }
-        non_null_data = {
-            key: value for key, value in data.items() if value not in [None, [], ""]
-        }
+        non_null_data = {key: value for key, value in data.items() if value not in [None, [], ""]}
         url = f"{self.base_url}/{self.rdr_path}{UseDirectConfig.AVAILABILITY_ENDPOINT}"
         random_ua = UserAgent(browsers=["chrome"]).random
         self.json_headers["User-Agent"] = random_ua
@@ -346,10 +334,7 @@ class UseDirectProvider(BaseProvider, ABC):
             return UseDirectAvailabilityResponse(**response_json)
         except ValidationError as e:
             raise
-            error_message = (
-                "Error Parsing UseDirect Availability Response "
-                f"- Facility ID # {campground_id}."
-            )
+            error_message = f"Error Parsing UseDirect Availability Response - Facility ID # {campground_id}."
             if "Message" in response_json:
                 error_message += " " + response_json["Message"]
             raise UseDirectError(error_message) from e
@@ -426,10 +411,7 @@ class UseDirectProvider(BaseProvider, ABC):
                 )
                 campsite_available = campsite.availability_status == "Available"
                 if campsite_available is True:
-                    if (
-                        len(self.campsite_ids) == 0
-                        or campsite.campsite_id in self.campsite_ids
-                    ):
+                    if len(self.campsite_ids) == 0 or campsite.campsite_id in self.campsite_ids:
                         campsites.append(campsite)
         return campsites
 
@@ -465,18 +447,14 @@ class UseDirectProvider(BaseProvider, ABC):
         if unit.UnitTypeGroupId is None:
             unit.UnitTypeGroupId = -1
         campsite_type = self.usedirect_unit_categories.get(unit.UnitCategoryId, None)
-        campsite_use_type = self.usedirect_unit_type_groups.get(
-            unit.UnitTypeGroupId, None
-        )
+        campsite_use_type = self.usedirect_unit_type_groups.get(unit.UnitTypeGroupId, None)
         campsite = AvailableCampsite(
             campsite_id=unit.UnitId,
             booking_date=start_date,
             booking_end_date=start_date + timedelta(days=1),
             booking_nights=1,
             campsite_site_name=unit.Name,
-            availability_status=(
-                "Available" if availability_slice.IsFree is True else "Unavailable"
-            ),
+            availability_status=("Available" if availability_slice.IsFree is True else "Unavailable"),
             recreation_area=recreation_area.recreation_area,
             recreation_area_id=facility.recreation_area_id,
             facility_name=facility.facility_name,
@@ -511,15 +489,10 @@ class UseDirectProvider(BaseProvider, ABC):
         else:
             modified_time = datetime.utcfromtimestamp(file_path.stat().st_mtime)
             current_time = datetime.utcnow()
-            if (
-                current_time - modified_time > timedelta(days=1)
-                and self.active_search is False
-            ):
+            if current_time - modified_time > timedelta(days=1) and self.active_search is False:
                 data = None
             else:
-                json_body: Dict[Any, Any] = json.loads(
-                    file_path.read_text(encoding="utf-8")
-                )
+                json_body: Dict[Any, Any] = json.loads(file_path.read_text(encoding="utf-8"))
                 data = json_body
         if data is None:
             logger.debug("Refreshing UseDirect Metadata: %s", file_path.name)
@@ -543,12 +516,9 @@ class UseDirectProvider(BaseProvider, ABC):
             campground_metadata = resp.json()
             metadata_file.write_text(json.dumps(campground_metadata, indent=2))
         data = UseDirectMetadata(**campground_metadata)
-        self.usedirect_unit_categories = {
-            item.UnitCategoryId: item.UnitCategoryName for item in data.UnitCategories
-        }
+        self.usedirect_unit_categories = {item.UnitCategoryId: item.UnitCategoryName for item in data.UnitCategories}
         self.usedirect_unit_type_groups = {
-            item.UnitTypesGroupId: item.UnitTypesGroupName
-            for item in data.UnitTypesGroups
+            item.UnitTypesGroupId: item.UnitTypesGroupName for item in data.UnitTypesGroups
         }
         return data
 
@@ -586,19 +556,13 @@ class UseDirectProvider(BaseProvider, ABC):
         metadata_file = self.offline_cache_dir.joinpath("places.json")
         places_data = self._fetch_metadata_from_disk(file_path=metadata_file)
         if places_data is None:
-            url = (
-                f"{self.base_url}/{self.rdr_path}{UseDirectConfig.LIST_PLACES_ENDPOINT}"
-            )
+            url = f"{self.base_url}/{self.rdr_path}{UseDirectConfig.LIST_PLACES_ENDPOINT}"
             resp = self.make_http_request_retry(url=url)
             resp.raise_for_status()
             places_data: List[Dict[str, Any]] = resp.json()
             metadata_file.write_text(json.dumps(places_data, indent=2))
-        places_validated = [
-            UseDirectDetailedPlace(**place_json) for place_json in places_data
-        ]
-        places_data_validated: Dict[int, UseDirectDetailedPlace] = {
-            item.PlaceId: item for item in places_validated
-        }
+        places_validated = [UseDirectDetailedPlace(**place_json) for place_json in places_data]
+        places_data_validated: Dict[int, UseDirectDetailedPlace] = {item.PlaceId: item for item in places_validated}
         self.usedirect_rec_areas: Dict[int, RecreationArea] = {
             place.PlaceId: RecreationArea(
                 recreation_area=place.Name,
@@ -628,10 +592,7 @@ class UseDirectProvider(BaseProvider, ABC):
             metadata_file.write_text(json.dumps(facilities_data, indent=2))
         if not isinstance(facilities_data, list):
             raise CamplyError("Unexpected data from %s", metadata_file)
-        facilities_validated = [
-            UseDirectFacilityMetadata(**facility_json)
-            for facility_json in facilities_data
-        ]
+        facilities_validated = [UseDirectFacilityMetadata(**facility_json) for facility_json in facilities_data]
         facilities_data_validated: Dict[int, UseDirectFacilityMetadata] = {
             item.FacilityId: item for item in facilities_validated
         }
@@ -661,13 +622,9 @@ class UseDirectProvider(BaseProvider, ABC):
         -------
         bool
         """
-        return any(
-            query.lower() in str(value).lower() for value in model.dict().values()
-        )
+        return any(query.lower() in str(value).lower() for value in model.dict().values())
 
-    def get_campsites_per_facility(
-        self, facility_id: int
-    ) -> List[UseDirectAvailabilityUnit]:
+    def get_campsites_per_facility(self, facility_id: int) -> List[UseDirectAvailabilityUnit]:
         """
         Get Campsites Per Facility
 
@@ -679,17 +636,13 @@ class UseDirectProvider(BaseProvider, ABC):
         -------
         List[UseDirectAvailabilityUnit]
         """
-        resp = self.get_campsites_response(
-            campground_id=facility_id, start_date=date.today(), end_date=date.today()
-        )
+        resp = self.get_campsites_response(campground_id=facility_id, start_date=date.today(), end_date=date.today())
         campsites: List[UseDirectAvailabilityUnit] = list(resp.Facility.Units.values())
         for campsite in campsites:
             campsite.FacilityId = facility_id
         return campsites
 
-    def get_campsite_metadata(
-        self, facility_ids: List[int]
-    ) -> Dict[int, UseDirectAvailabilityUnit]:
+    def get_campsite_metadata(self, facility_ids: List[int]) -> Dict[int, UseDirectAvailabilityUnit]:
         """
         Get the Campsite Metadata
 
